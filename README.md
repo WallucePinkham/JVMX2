@@ -1,45 +1,97 @@
 # JVMX2
 
-Java 7 Virtual Machine for Learning Purposes. It is written in C++11.
+JVMX2 is a Java 7 virtual machine written in C++11 as a learning project and research platform. The codebase is focused on understanding class loading, bytecode execution, native method dispatch, and platform abstractions rather than on producing a production-ready JVM.
 
-## Attribution
+The project is intentionally designed to be cross-platform over time: Windows remains the established development environment and reference build, Linux is the active portability target, and macOS is a planned future target. The work is not about replacing Windows support with Linux support; it is about making JVMX2 portable while preserving a solid Windows baseline.
 
-JVMX2 was written by me, Walluce Pinkham.
+## Current status
 
-It uses [GNU Classpath](https://www.gnu.org/software/classpath/home.html), [Boost](https://www.boost.org/) v1.78.0 and [wallaroo](https://wallaroolib.sourceforge.net/index.html) v0.7.0.
+JVMX2 is designed to support multiple operating systems over time, not to abandon Windows. The current repository still maintains a Windows x86 Visual Studio workflow as the established reference build, while the Linux port is actively underway and macOS is a future target.
 
-Additionally it uses code from [zlib](zlib.net) and [minizip](http://www.winimage.com/zLibDll/minizip.html) for handling .jar files and .zip files. Thanks to [Dmytro Kurovskyi](https://choruscode.blogspot.com/2012/05/uncompressing-pkzip-files-with-zlib-and.html) for the Blogspot article.
+The current work is tracked in [Porting.md](./Porting.md), which documents the target matrix, known limitations, and the remaining platform and JNI work.
 
-I am including the zlib sources to make it easier to compile, but I did not include all the contributions. For comprehensive source code and the latest version, you should go to [zlib](zlib.net).
+The current platform posture is:
 
-## Why Another JVM?
+- Windows x86: preserved and kept working as the primary established build path
+- Linux x86_64: active porting target with a CMake-based build path under development
+- macOS: planned future target once the Linux and Windows ABI work is stable
 
-This project was something I wrote because I wanted to challenge myself and because I wanted to learn about Virtual Machines.
+The Linux and Windows variants both share the same expected baseline failures in the test suite:
 
-## Why make this public?
+- `TestJNIEntrypoints` still reports the expected JNI entrypoint failures.
+- `TestRuntimeAccessControlFailure` still expects an `IllegalAccessError` that the VM does not raise yet.
 
-This project is public so that anyone who is interested in learning about Virtual Machines can use it as resource.
+These are not new regressions; they are tracked as known limitations while the cross-platform work continues.
 
-## Why call it JVMX2?
+## Why JVMX2?
 
-I didn't want to call it "Yet another JVM". This is the second incarnation of the project, hence the "2" at the end.
+This project began as a personal challenge to understand how a JVM actually works at the VM boundary: class files, constant pools, stacks, method dispatch, object layout, and native interfaces. The goal is not to replace a mature JVM, but to provide a clear learning-oriented implementation.
 
-## Why Java 7?
+## Project goals
 
-When I started the project, Java 7 was the latest version. Because this is only a pet project for learning, I have never felt the need to upgrade.
+- Learn virtual machine architecture by implementing the Java 7 runtime model.
+- Stay compatible with C++11 and avoid modern language features that would hide implementation details.
+- Keep OS-specific behavior isolated behind platform delegates.
+- Preserve the established Windows build while making Linux support viable and keeping the project on a path toward macOS support.
 
-## Does JVMX2 run on x64 architecture
+## Build requirements
 
-JVMX2 is a 32 bit application for now, it will run on x64 but it will use a maximum of 2GB of ram. The main reason for this is that I still need to do the work for the Java Native Interface on x64 architectures. Pull requests are welcome.
+The current source tree expects a CMake-based Linux build. Dependencies are declared in [vcpkg.json](./vcpkg.json) and the main runtime uses Boost and libffi.
 
-## Does JVMX2 run on Linux?
+Required tools:
 
-Not at the moment. My focus has been getting it working on my development machine, which is Windows. There is an OS abstraction layer and everything is meant to be portable, but no porting has happened. Pull requests are welcome.
+- CMake 3.16 or newer
+- A C++11 compiler
+- vcpkg with the repo's manifest dependencies
+- libffi
+- Boost 1.78.0-compatible dependencies
 
-## GNU Classpath
+Example configure/build flow from the repository root:
 
-This project requires the [GNU Classpath](https://www.gnu.org/software/classpath/home.html) to run. I am distributing a compiled version of the classpath along with the JVMX2 binary. Please see the license file in the `classpath` folder for what you can do with GNU Classpath.
+```sh
+cmake -S . -B build/linux-x64 \
+  -DCMAKE_TOOLCHAIN_FILE=/mnt/c/dev/vcpkg/scripts/buildsystems/vcpkg.cmake \
+  -DVCPKG_TARGET_TRIPLET=x64-linux \
+  -DVCPKG_INSTALLED_DIR="$PWD/vcpkg_installed" \
+  -DVCPKG_INSTALL_OPTIONS="--x-buildtrees-root=$HOME/.cache/jvmx2/vcpkg-buildtrees;--x-packages-root=$HOME/.cache/jvmx2/vcpkg-packages"
+cmake --build build/linux-x64
+```
 
-## Getting Started
+The Windows Visual Studio solution remains in the repository as the original x86 workflow and is kept working alongside the Linux CMake configuration. The goal is cross-platform support, not replacing the Windows-based development path.
 
-You can run `JVMX2 -jar alltests.jar`, for example, to test the JVM.
+## Running the VM and tests
+
+From the repository root, the test entry point is currently:
+
+```sh
+build/linux-x64/JVMX2 -cp JVMX2 -jar Tests/AllTests.jar
+```
+
+This uses the Java classpath under `JVMX2/` and the bundled test jar under `Tests/`.
+
+## Repository layout
+
+- `JVMX2/` - VM implementation and runtime components
+- `Tests/` - Java test cases and the generated `AllTests.jar`
+- `zlib/` - bundled zlib sources used by the archive support code
+- `wallaroo/` - third-party library sources used by the project
+- `Porting.md` - current Linux port status and target plan
+- `Design.md` - architecture-level design notes
+- `HACKING.md` - local build and environment notes
+
+## Attribution and licensing
+
+JVMX2 was authored by Walluce Pinkham and is intended for learning and experimentation.
+
+It uses:
+
+- [GNU Classpath](https://www.gnu.org/software/classpath/home.html)
+- [Boost](https://www.boost.org/) 1.78.0
+- [wallaroo](https://wallaroolib.sourceforge.net/index.html)
+- bundled [zlib](https://zlib.net) and minizip code for archive support
+
+The project license is in [LICENSE](./LICENSE).
+
+## Notes
+
+This is a research-oriented VM, not a complete replacement for a mainstream JVM. Many Java SE features and some platform-specific behaviors remain intentionally unimplemented or incomplete, and the porting notes should be treated as the source of truth for current support status.
