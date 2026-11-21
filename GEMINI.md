@@ -59,8 +59,9 @@ Do **NOT** use Linux / bash utilities (`grep`, `head`, `tail`, `sed`, `cat`). Us
   & $msbuild .\JVMX2.sln /t:Build /m /p:Configuration=Debug /p:Platform=x86
   ```
   The `x86` solution platform maps to the project's `Win32` platform. Build outputs are written to `Debug`.
-- **Run Tests (Preferred in Release Mode)**: Running tests in Debug mode is extremely slow due to extensive verbose logging. Always prefer compiling and running tests in Release mode:
+- **Run Tests (Preferred in Release Mode)**: Running tests in Debug mode is extremely slow due to extensive verbose logging. Always prefer compiling and running tests in Release mode FROM C:\dev\JVMX2\JVMX2 (on Windows):
   ```powershell
+  cd C:\dev\JVMX2\JVMX2
   ..\Release\JVMX2.exe -cp ..\JVMX2 -jar ..\tests\alltests.jar
   ```
 

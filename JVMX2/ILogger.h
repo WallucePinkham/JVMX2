@@ -17,6 +17,8 @@ public:
   virtual void LogInformation( const JVMX_ANSI_CHAR_TYPE *pMessage, ... ) JVMX_PURE;
   virtual void LogDebug( const JVMX_ANSI_CHAR_TYPE *pMessage, ... ) JVMX_PURE;
 
+  virtual void Flush() {}
+
 protected:
   ILogger() {};
   ILogger( const ILogger & ) JVMX_FN_DELETE;

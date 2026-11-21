@@ -52,4 +52,10 @@ void ConsoleLogger::LogDebug( const JVMX_ANSI_CHAR_TYPE *pMessage, ... )
   //   fprintf( stdout, "\n" );
   //
   //   va_end( args );
-}
+  }
+
+  void ConsoleLogger::Flush()
+  {
+  fflush(stdout);
+  fflush(stderr);
+  }

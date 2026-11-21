@@ -86,13 +86,18 @@ This document outlines suggested performance improvements for the JVMX2 project,
 
 ## 5. Logging Performance vs. Crash Safety
 
-### 5.1 Eliminate Per-Entry `fflush()` in `FileLogger`
-- **File**: `JVMX2/FileLogger.cpp` (Lines 31, 50, 65, 84)
-- **Issue**: The current implementation calls `fflush()` after every single log entry. While this ensures no data is lost during a crash, it transforms asynchronous disk writes into synchronous I/O bottlenecks, which is particularly devastating for performance during `LogDebug` operations.
-- **Improvement**: 
-  1. **Batching**: Remove explicit `fflush()` calls and rely on the OS buffer. Implement a periodic flush or a flush based on a "severity threshold" (e.g., only flush on `LogError`).
-  2. **Crash-Aware Flushing**: Register a signal handler (on Linux) or an SEH `__try/__except` block (on Windows) that catches critical failures and performs a final `fflush()` before the process terminates.
-  3. **Asynchronous Logging**: Implement a background logging thread with a thread-safe producer-consumer queue. Mutator threads push log entries to the queue, and the background thread handles the formatting and disk I/O.
+### 5.1 Eliminate Per-Entry `fflush()` in `FileLogger` (DONE)
+- **File**: `JVMX2/FileLogger.cpp`, `JVMX2/AsyncLogger.cpp`, `JVMX2/AsyncLogger.h`
+- **Status**: **Implemented & Verified**
+- **Improvements**: 
+  - **Asynchronous Logging**: Created `AsyncLogger` which offloads string writes and I/O to a dedicated worker thread using queue batch swaps.
+  - **Prompt Batch Flushing**: The worker thread automatically flushes the underlying file and stream buffers (`Flush()`) as soon as each batch of log messages finishes writing, keeping on-disk logs fresh without penalizing mutator threads.
+  - **Crash-Aware Flushing**:
+    - Registered `SetUnhandledExceptionFilter` on Windows to catch crashes (such as Access Violations).
+    - Registered signal handlers for `SIGSEGV`, `SIGABRT`, `SIGINT`, `SIGTERM`, `SIGFPE`, and `SIGILL`.
+    - Registered `std::set_terminate` handler.
+    - Implemented `EmergencyFlush()`: Uses non-blocking `try_lock()` to drain remaining in-memory queue entries and forces `fflush()` on file handles before process death.
+  - **Verified with Test Suite**: Built in Release mode and ran `..\Release\JVMX2.exe -cp ..\JVMX2 -jar ..\tests\alltests.jar` from `C:\dev\JVMX2\JVMX2`, verifying that all logging works properly and matches known test suite baseline behavior.
 
 ## 6. Architectural Enhancements for AI Agents
 

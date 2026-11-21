@@ -20,6 +20,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="AgregateLogger.cpp" />
+    <ClCompile Include="AsyncLogger.cpp" />
     <ClCompile Include="AnnotationElementValue.cpp" />
     <ClCompile Include="AnnotationsEntry.cpp" />
     <ClCompile Include="AttributeConstantValue.cpp" />
@@ -160,6 +161,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="AgregateLogger.h" />
+    <ClInclude Include="AsyncLogger.h" />
     <ClInclude Include="AnnotationElementValue.h" />
     <ClInclude Include="AnnotationsEntry.h" />
     <ClInclude Include="AssertionFailedException.h" />

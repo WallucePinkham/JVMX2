@@ -55,6 +55,7 @@
 #include "FileLogger.h"
 #include "ConsoleLogger.h"
 #include "AgregateLogger.h"
+#include "AsyncLogger.h"
 
 #include "CheneyGarbageCollector.h"
 
@@ -1399,6 +1400,7 @@ void VirtualMachine::Stop(const std::shared_ptr<IVirtualMachineState>& pInitialS
     pInitialState->StartShutdown(0);
     m_pThreadManager->JoinAll();
 
+    m_pLogger->Flush();
     m_pLogger->LogInformation("JVMX Shut down.");
   }
   catch (JVMXException& ex)
@@ -1442,7 +1444,7 @@ void VirtualMachine::SetupDependencies(std::shared_ptr<VirtualMachine> pThis)
   pLogger->AddLogger(pConsoleLogger);
   pLogger->AddLogger(pFileLogger);
 
-  m_pLogger = pLogger;
+  m_pLogger = std::make_shared<AsyncLogger>(pLogger);
   m_pThreadManager = std::make_shared<ThreadManager>();
   m_pGarbageCollector = std::make_shared<CheneyGarbageCollector>(m_pThreadManager, c_DefaultGarbageCollectionPoolSize);
   //m_pGarbageCollector = std::make_shared<RedisGarbageCollector>( "fpwalpink1" );

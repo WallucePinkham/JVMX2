@@ -32,8 +32,6 @@ void FileLogger::LogInformation( const JVMX_ANSI_CHAR_TYPE *pMessage, ... )
   vfprintf( m_pFile, pMessage, args );
   fprintf( m_pFile, "\n" );
 
-  fflush( m_pFile );
-
   va_end( args );
 }
 
@@ -51,8 +49,6 @@ void FileLogger::LogWarning( const JVMX_ANSI_CHAR_TYPE *pMessage, ... )
   vfprintf( m_pFile, pMessage, args );
   fprintf( m_pFile, "\n" );
 
-  fflush( m_pFile );
-
   va_end( args );
 }
 
@@ -64,8 +60,6 @@ void FileLogger::LogError( const JVMX_ANSI_CHAR_TYPE *pMessage, ... )
   fprintf( m_pFile, "!E " );
   vfprintf( m_pFile, pMessage, args );
   fprintf( m_pFile, "\n" );
-
-  fflush( m_pFile );
 
   va_end( args );
 }
@@ -84,14 +78,17 @@ void FileLogger::LogDebug( const JVMX_ANSI_CHAR_TYPE *pMessage, ... )
   vfprintf( m_pFile, pMessage, args );
   fprintf( m_pFile, "\n" );
 
-  fflush( m_pFile );
-
   va_end( args );
 }
 
 void FileLogger::SetLogLevel( int level )
 {
   m_LogLevel = level;
+}
+
+void FileLogger::Flush()
+{
+  fflush(m_pFile);
 }
 
 FileLogger::~FileLogger()

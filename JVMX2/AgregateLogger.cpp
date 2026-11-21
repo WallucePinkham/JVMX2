@@ -87,6 +87,14 @@ void AgregateLogger::LogDebug( const JVMX_ANSI_CHAR_TYPE *pMessage, ... )
   va_end( args );
 }
 
+void AgregateLogger::Flush()
+{
+  for (auto pLogger : m_Loggers)
+  {
+    pLogger->Flush();
+  }
+}
+
 void AgregateLogger::AddLogger( std::shared_ptr<ILogger> pLogger )
 {
   if ( nullptr == pLogger )
