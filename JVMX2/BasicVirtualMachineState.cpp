@@ -1186,8 +1186,6 @@ std::shared_ptr<JavaClass> BasicVirtualMachineState::LoadClass(const DataBuffer&
 
 std::shared_ptr<JavaClass> BasicVirtualMachineState::LoadClass(const JavaString& className, bool allowSystemClassLoader, const JavaString& path)
 {
-  DefaultClassLoader loader;
-
   std::shared_ptr<JavaClass> pClass = GetClassLibrary()->FindClass(className);
   if (nullptr != pClass)
   {
@@ -1201,7 +1199,8 @@ std::shared_ptr<JavaClass> BasicVirtualMachineState::LoadClass(const JavaString&
     return pClass;
   }
 
-  // Use the boostrap class loader to load the class.
+  // Use the bootstrap class loader to load the class.
+  DefaultClassLoader loader("BootstrapSearchPaths");
 
   try
   {

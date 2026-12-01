@@ -142,5 +142,14 @@ int CommandLineProcessor::ProcessCommandLine(int argc, char* argv[], CommandLine
     return 1;
   }
 
+  if (cmdLine.classPath.empty())
+  {
+    char* pEnv = std::getenv("CLASSPATH");
+    if (pEnv != nullptr)
+    {
+      cmdLine.classPath = pEnv;
+    }
+  }
+
   return 0;
 }

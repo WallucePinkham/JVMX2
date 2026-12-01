@@ -132,6 +132,8 @@ private:
   void AddThreadToGroup( const std::shared_ptr<IVirtualMachineState> &pInitialState, std::shared_ptr<JavaClass> &pThreadGroupClass, boost::intrusive_ptr<ObjectReference> pRootGroup, boost::intrusive_ptr<ObjectReference> pThread );
   void CallThreadConstructor( const std::shared_ptr<IVirtualMachineState> &pInitialState, std::shared_ptr<JavaClass> &pThreadClass, boost::intrusive_ptr<ObjectReference> pThread, boost::intrusive_ptr<ObjectReference> pVMThread );
   void CallVMThreadConstructor( const std::shared_ptr<IVirtualMachineState> &pInitialState, std::shared_ptr<JavaClass> &pVMThreadClass, boost::intrusive_ptr<ObjectReference> pThread, boost::intrusive_ptr<ObjectReference> pVMThread );
+  void AddBootstrapPaths();
+  void AddClassPathToSearchPaths( const std::string &classPath );
 
   static boost::intrusive_ptr<ObjectReference> BuildParameterArray( TypeParser::ParsedMethodType &methodParams, JNIEnv *pEnv );
 
@@ -145,6 +147,7 @@ private:
   std::shared_ptr<IThreadManager> m_pThreadManager; 
   std::shared_ptr<NativeLibraryContainer> m_pNativeLibraryContainer;
   std::shared_ptr<IObjectRegistry> m_pObjectRegistry;
+  std::shared_ptr<FileSearchPathCollection> m_pBootstrapSearchPathCollection;
   std::shared_ptr<FileSearchPathCollection> m_pFileSearchPathCollection;
   std::shared_ptr<StringPool> m_pStringPool;
   std::shared_ptr<ClassLoaderList> m_pClassLoaderList;

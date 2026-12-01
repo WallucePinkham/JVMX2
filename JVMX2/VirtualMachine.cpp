@@ -1319,6 +1319,9 @@ void VirtualMachine::Initialise(const std::string& startingClassfile,
 
   pInitialState->SetProperties(newClassPath, properties);
 
+  AddBootstrapPaths();
+  AddClassPathToSearchPaths(classPath);
+
   m_pLogger->LogInformation("JVMX Starting...");
 #if defined(_WIN32) || defined(_WIN64)
   auto pCwdBuffer = _getcwd(NULL, 0);
@@ -1454,6 +1457,7 @@ void VirtualMachine::SetupDependencies(std::shared_ptr<VirtualMachine> pThis)
   m_pNativeLibraryContainer = std::make_shared<NativeLibraryContainer>();
   //m_pObjectRegistry = std::make_shared<ObjectRegistryRedis>();
   m_pObjectRegistry = std::make_shared<ObjectRegistryLocalMachine>();
+  m_pBootstrapSearchPathCollection = std::make_shared<FileSearchPathCollection>();
   m_pFileSearchPathCollection = std::make_shared<FileSearchPathCollection>();
   m_pStringPool = std::make_shared<StringPool>();
   m_pClassLoaderList = std::make_shared<ClassLoaderList>();
@@ -1469,6 +1473,7 @@ void VirtualMachine::SetupDependencies(std::shared_ptr<VirtualMachine> pThis)
   mainCatalog.Add("ThreadManager", m_pThreadManager);
   mainCatalog.Add("NativeLibraryContainer", m_pNativeLibraryContainer);
   mainCatalog.Add("ObjectRegistry", m_pObjectRegistry);
+  mainCatalog.Add("BootstrapSearchPaths", m_pBootstrapSearchPathCollection);
   mainCatalog.Add("SearchPaths", m_pFileSearchPathCollection);
   mainCatalog.Add("StringPool", m_pStringPool);
   mainCatalog.Add("ClassLoaderList", m_pClassLoaderList);
@@ -2128,6 +2133,99 @@ jclass VirtualMachine::java_lang_reflect_VMField_getType(struct JNIEnv* pEnv, jo
   }
 
   return static_cast<jclass>(JNIEnvInternal::ConvertObjectPointerToJObject(pVirtualMachineState, pJavaLangClass));
+}
+
+void VirtualMachine::AddBootstrapPaths()
+{
+  if (m_pBootstrapSearchPathCollection == nullptr)
+  {
+    return;
+  }
+
+  const JVMX_CHAR_TYPE* fallbacks[] = {
+    JVMX_T("classpath/"),
+    JVMX_T("../classpath/"),
+    JVMX_T("../../classpath/"),
+    JVMX_T("JVMX2/classpath/"),
+    JVMX_T("../JVMX2/classpath/"),
+    JVMX_T("..\\classpath\\"),
+    JVMX_T("..\\..\\classpath\\"),
+    JVMX_T("..\\JVMX2\\classpath\\"),
+    JVMX_T("."),
+    JVMX_T(".."),
+    JVMX_T("../JVMX2/"),
+    JVMX_T("./JVMX2/")
+  };
+
+  for (const auto& path : fallbacks)
+  {
+    m_pBootstrapSearchPathCollection->AddSearchPath(path);
+  }
+}
+
+void VirtualMachine::AddClassPathToSearchPaths(const std::string& classPath)
+{
+  if (classPath.empty())
+  {
+    return;
+  }
+
+  std::string sep = OsFunctions::GetInstance().GetPathSeparator();
+  std::vector<std::string> separators = { sep, ";", ":" };
+  std::vector<std::string> tokens;
+  tokens.push_back(classPath);
+
+  for (const auto& s : separators)
+  {
+    std::vector<std::string> nextTokens;
+    for (const auto& token : tokens)
+    {
+      size_t start = 0;
+      size_t end = token.find(s);
+      while (end != std::string::npos)
+      {
+        std::string part = token.substr(start, end - start);
+        if (!part.empty())
+        {
+          nextTokens.push_back(part);
+        }
+        start = end + s.length();
+        end = token.find(s, start);
+      }
+      std::string lastPart = token.substr(start);
+      if (!lastPart.empty())
+      {
+        nextTokens.push_back(lastPart);
+      }
+    }
+    tokens = nextTokens;
+  }
+
+  for (const auto& token : tokens)
+  {
+    std::string trimmed = token;
+    while (!trimmed.empty() && (trimmed.front() == ' ' || trimmed.front() == '\t'))
+    {
+      trimmed.erase(trimmed.begin());
+    }
+    while (!trimmed.empty() && (trimmed.back() == ' ' || trimmed.back() == '\t'))
+    {
+      trimmed.pop_back();
+    }
+
+    if (!trimmed.empty() && m_pFileSearchPathCollection != nullptr)
+    {
+      std::string pathWithSlash = trimmed;
+      if (pathWithSlash.back() != '/' && pathWithSlash.back() != '\\')
+      {
+        pathWithSlash += '/';
+      }
+      m_pFileSearchPathCollection->AddSearchPath(JavaString::FromCString(pathWithSlash.c_str()).ToCharacterArray());
+
+      std::string cpSubPath = pathWithSlash + "classpath/";
+      m_pFileSearchPathCollection->AddSearchPath(JavaString::FromCString(cpSubPath.c_str()).ToCharacterArray());
+    }
+  }
 }
 
 void JvmxAssert(bool cond, const char* description)

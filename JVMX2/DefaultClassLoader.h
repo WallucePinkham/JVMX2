@@ -24,6 +24,8 @@ public:
 
 public:
   DefaultClassLoader();
+  explicit DefaultClassLoader(const std::string& searchPathsKey);
+  explicit DefaultClassLoader(std::shared_ptr<FileSearchPathCollection> pSearchPaths);
 
   virtual ~DefaultClassLoader() JVMX_NOEXCEPT;
 

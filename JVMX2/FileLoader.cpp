@@ -21,7 +21,21 @@
 #include "FileLoader.h"
 
 FileLoader::FileLoader() JVMX_NOEXCEPT :
-m_pFile( nullptr )
+m_pFile( nullptr ),
+m_SearchPathsKey( "SearchPaths" ),
+m_pSearchPaths( nullptr )
+{}
+
+FileLoader::FileLoader(const std::string& searchPathsKey) JVMX_NOEXCEPT :
+m_pFile( nullptr ),
+m_SearchPathsKey( searchPathsKey ),
+m_pSearchPaths( nullptr )
+{}
+
+FileLoader::FileLoader(std::shared_ptr<FileSearchPathCollection> pSearchPaths) JVMX_NOEXCEPT :
+m_pFile( nullptr ),
+m_SearchPathsKey( "" ),
+m_pSearchPaths( pSearchPaths )
 {}
 
 FileLoader::~FileLoader() JVMX_NOEXCEPT
@@ -54,6 +68,24 @@ const char *FileLoader::GetFileName() const
   return m_FileName.c_str();
 }
 
+void FileLoader::SetSearchPathsKey(const std::string& key)
+{
+  m_SearchPathsKey = key;
+}
+
+std::shared_ptr<FileSearchPathCollection> FileLoader::GetSearchPathCollection()
+{
+  if (m_pSearchPaths != nullptr)
+  {
+    return m_pSearchPaths;
+  }
+  if (!m_SearchPathsKey.empty())
+  {
+    return GlobalCatalog::GetInstance().Get(m_SearchPathsKey);
+  }
+  return nullptr;
+}
+
 void FileLoader::Open( const JVMX_CHAR_TYPE *pFileName )
 {
   if ( nullptr == pFileName )
@@ -61,23 +93,28 @@ void FileLoader::Open( const JVMX_CHAR_TYPE *pFileName )
     throw InvalidArgumentException( JVMX_FUNCTION_MESSAGE( " - Filename can't be NULL" ) );
   }
 
-  std::shared_ptr<FileSearchPathCollection> allSearchPaths = GlobalCatalog::GetInstance().Get("SearchPaths");
-  auto searchPaths = allSearchPaths->GetPaths();
-
   std::string fileNameUtf8 = HelperConversion::ConvertJVMXCharToUtf8( pFileName );
-  if ( 0 != access( fileNameUtf8.c_str(), 0 ) )
+  if ( 0 == access( fileNameUtf8.c_str(), 0 ) )
   {
-    for ( std::string path : searchPaths)
+    m_pFile = fopen( fileNameUtf8.c_str(), "rb" );
+  }
+  else
+  {
+    std::shared_ptr<FileSearchPathCollection> searchPathCol = GetSearchPathCollection();
+    if ( searchPathCol != nullptr )
     {
-      if ( 0 == access( (path + fileNameUtf8).c_str(), 0 ) )
+      auto searchPaths = searchPathCol->GetPaths();
+      for ( const std::string& path : searchPaths )
       {
-        fileNameUtf8 = path + fileNameUtf8;
-        break;
+        if ( 0 == access( (path + fileNameUtf8).c_str(), 0 ) )
+        {
+          fileNameUtf8 = path + fileNameUtf8;
+          m_pFile = fopen( fileNameUtf8.c_str(), "rb" );
+          break;
+        }
       }
     }
   }
-
-  m_pFile = fopen( fileNameUtf8.c_str(), "rb" );
 
   if ( nullptr == m_pFile )
   {

@@ -9,11 +9,16 @@
 #include <cstdio>
 #include <string>
 #include <vector>
+#include <memory>
+
+class FileSearchPathCollection;
 
 class FileLoader
 {
 public:
   FileLoader() JVMX_NOEXCEPT;
+  explicit FileLoader(const std::string& searchPathsKey) JVMX_NOEXCEPT;
+  explicit FileLoader(std::shared_ptr<FileSearchPathCollection> pSearchPaths) JVMX_NOEXCEPT;
 
   virtual ~FileLoader() JVMX_NOEXCEPT;
 
@@ -32,16 +37,20 @@ public:
   virtual void AddSearchPath( const JVMX_CHAR_TYPE *pPath );
   virtual void AddSearchPath(const JavaString& path);
 
+  virtual void SetSearchPathsKey(const std::string& key);
+
 private:
   FileLoader( FileLoader &other );
 
   FileLoader &operator=(FileLoader &other) const;
 
 protected:
+  std::shared_ptr<FileSearchPathCollection> GetSearchPathCollection();
+
   FILE *m_pFile;
   std::string m_FileName;
-
-  //std::vector< std::string > m_SearchPaths;
+  std::string m_SearchPathsKey;
+  std::shared_ptr<FileSearchPathCollection> m_pSearchPaths;
 };
 
 #endif // __IFILELOADER_H__

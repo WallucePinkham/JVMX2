@@ -28,7 +28,22 @@ const JavaString DefaultClassLoader::c_GetClassLoaderMethodName = JavaString(u"g
 const JavaString DefaultClassLoader::c_GetClassLoaderMethodType = JavaString(u"()Ljava/lang/ClassLoader;");
 
 DefaultClassLoader::DefaultClassLoader()
-  : m_pAttributeFactory( new CodeAttributeFactory )
+  : FileLoader( "SearchPaths" )
+  , m_pAttributeFactory( new CodeAttributeFactory )
+  , m_fileStream( Stream::EmptyStream() )
+{
+}
+
+DefaultClassLoader::DefaultClassLoader(const std::string& searchPathsKey)
+  : FileLoader( searchPathsKey )
+  , m_pAttributeFactory( new CodeAttributeFactory )
+  , m_fileStream( Stream::EmptyStream() )
+{
+}
+
+DefaultClassLoader::DefaultClassLoader(std::shared_ptr<FileSearchPathCollection> pSearchPaths)
+  : FileLoader( pSearchPaths )
+  , m_pAttributeFactory( new CodeAttributeFactory )
   , m_fileStream( Stream::EmptyStream() )
 {
 }

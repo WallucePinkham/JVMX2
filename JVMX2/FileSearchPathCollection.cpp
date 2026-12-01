@@ -5,8 +5,6 @@
 
 FileSearchPathCollection::FileSearchPathCollection()
 {
-	m_SearchPaths.insert(HelperConversion::ConvertJVMXCharToUtf8(JVMX_T("../classpath/")));
-	m_SearchPaths.insert(HelperConversion::ConvertJVMXCharToUtf8(JVMX_T("classpath/")));
 }
 
 std::set<std::string> FileSearchPathCollection::GetPaths()
