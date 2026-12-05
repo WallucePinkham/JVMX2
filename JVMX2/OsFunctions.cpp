@@ -16,6 +16,46 @@ std::string OsFunctions::GetHostName()
   return m_pDelegate->GetHostName();
 }
 
+std::string OsFunctions::GetOsName()
+{
+  return m_pDelegate->GetOsName();
+}
+
+std::string OsFunctions::GetOsArchitecture()
+{
+  return m_pDelegate->GetOsArchitecture();
+}
+
+std::string OsFunctions::GetOsVersion()
+{
+  return m_pDelegate->GetOsVersion();
+}
+
+std::string OsFunctions::GetTemporaryDirectory()
+{
+  return m_pDelegate->GetTemporaryDirectory();
+}
+
+std::string OsFunctions::GetLibraryPath()
+{
+  return m_pDelegate->GetLibraryPath();
+}
+
+std::string OsFunctions::GetCurrentUserName()
+{
+  return m_pDelegate->GetCurrentUserName();
+}
+
+std::string OsFunctions::GetUserHomeDirectory()
+{
+  return m_pDelegate->GetUserHomeDirectory();
+}
+
+std::string OsFunctions::GetCurrentWorkingDirectory()
+{
+  return m_pDelegate->GetCurrentWorkingDirectory();
+}
+
 void OsFunctions::SetThreadName( const char *name )
 {
   return m_pDelegate->SetThreadName( name );
@@ -85,11 +125,6 @@ std::string OsFunctions::MapLibraryName( const std::string &shortName )
 std::shared_ptr<JavaNativeInterfaceLibrary> OsFunctions::LoadOsLibrary( const JVMX_ANSI_CHAR_TYPE *pLibraryName )
 {
   return m_pDelegate->LoadOsLibrary( pLibraryName );
-}
-
-const char *OsFunctions::GetPathAnsi()
-{
-  return m_pDelegate->GetPathAnsi();
 }
 
 void OsFunctions::SuspendThread( std::thread::native_handle_type threadHandle )

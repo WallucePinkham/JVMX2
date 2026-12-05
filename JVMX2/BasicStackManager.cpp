@@ -1,4 +1,6 @@
 
+#include <cstring>
+
 #include "StackOverflowException.h"
 #include "StackUnderrunException.h"
 
@@ -12,7 +14,7 @@ BasicStackManager::BasicStackManager()
   , m_UsedBytes( 0 )
 {
 #ifdef _DEBUG
-  memset( m_pBuffer.get(), 0, m_StackSize );
+  std::memset( m_pBuffer.get(), 0, m_StackSize );
 #endif // _DEBUG
 }
 

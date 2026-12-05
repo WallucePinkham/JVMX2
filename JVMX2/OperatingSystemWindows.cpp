@@ -4,6 +4,8 @@
 // windows.h should be below the networking headers to avoid compiler errors
 #include <windows.h>
 #include <Shlwapi.h>
+#include <sstream>
+#include <vector>
 
 #include "JavaNativeInterfaceLibrary.h"
 
@@ -25,6 +27,48 @@ typedef struct tagTHREADNAME_INFO
 
 const int c_CouldNotDetermineBufferLength = 0xFFFD;
 const DWORD MS_VC_EXCEPTION = 0x406D1388;
+
+namespace
+{
+  OSVERSIONINFOA GetWindowsVersionInformation()
+  {
+    OSVERSIONINFOA versionInformation = {};
+    versionInformation.dwOSVersionInfoSize = sizeof( versionInformation );
+    if ( !GetVersionExA( &versionInformation ) )
+    {
+      throw InternalErrorException( "OperatingSystemWindows::GetWindowsVersionInformation - Could not get OS version.", GetLastError() );
+    }
+
+    return versionInformation;
+  }
+
+  std::string GetEnvironmentValue( const char *pName )
+  {
+    DWORD length = GetEnvironmentVariableA( pName, nullptr, 0 );
+    if ( 0 == length )
+    {
+      std::string message = std::string( "OperatingSystemWindows - Could not get environment variable " ) + pName + ".";
+      throw InternalErrorException( message.c_str(), GetLastError() );
+    }
+
+    std::vector<char> value( length );
+    DWORD copiedLength = GetEnvironmentVariableA( pName, value.data(), length );
+    if ( 0 == copiedLength || copiedLength >= length )
+    {
+      std::string message = std::string( "OperatingSystemWindows - Could not read environment variable " ) + pName + ".";
+      throw InternalErrorException( message.c_str(), GetLastError() );
+    }
+
+    return std::string( value.data(), copiedLength );
+  }
+
+  std::string FormatWindowsVersion( const OSVERSIONINFOA &versionInformation )
+  {
+    std::ostringstream version;
+    version << versionInformation.dwMajorVersion << "." << versionInformation.dwMinorVersion << "." << versionInformation.dwBuildNumber;
+    return version.str();
+  }
+}
 
 OperatingSystemWindows::OperatingSystemWindows()
 {}
@@ -154,11 +198,6 @@ std::shared_ptr<JavaNativeInterfaceLibrary> OperatingSystemWindows::LoadOsLibrar
   return pLib;
 }
 
-const char *OperatingSystemWindows::GetPathAnsi()
-{
-  return getenv( "PATH" );
-}
-
 void OperatingSystemWindows::SuspendThread( std::thread::native_handle_type threadHandle )
 {
   ::SuspendThread( reinterpret_cast<HANDLE>(threadHandle) );
@@ -208,6 +247,131 @@ std::string OperatingSystemWindows::GetHostName()
   }
 
   return std::string(pBuffer);
+}
+
+std::string OperatingSystemWindows::GetOsName()
+{
+  OSVERSIONINFOA versionInformation = GetWindowsVersionInformation();
+  if ( 10 == versionInformation.dwMajorVersion )
+  {
+    return "Windows 10";
+  }
+  if ( 6 == versionInformation.dwMajorVersion && 3 == versionInformation.dwMinorVersion )
+  {
+    return "Windows 8.1";
+  }
+  if ( 6 == versionInformation.dwMajorVersion && 2 == versionInformation.dwMinorVersion )
+  {
+    return "Windows 8";
+  }
+  if ( 6 == versionInformation.dwMajorVersion && 1 == versionInformation.dwMinorVersion )
+  {
+    return "Windows 7";
+  }
+
+  return "Windows";
+}
+
+std::string OperatingSystemWindows::GetOsArchitecture()
+{
+  SYSTEM_INFO systemInformation;
+  GetSystemInfo( &systemInformation );
+  if ( PROCESSOR_ARCHITECTURE_AMD64 == systemInformation.wProcessorArchitecture )
+  {
+    return "amd64";
+  }
+  if ( PROCESSOR_ARCHITECTURE_INTEL == systemInformation.wProcessorArchitecture )
+  {
+    return "x86";
+  }
+
+  std::ostringstream architecture;
+  architecture << systemInformation.wProcessorArchitecture;
+  return architecture.str();
+}
+
+std::string OperatingSystemWindows::GetOsVersion()
+{
+  return FormatWindowsVersion( GetWindowsVersionInformation() );
+}
+
+std::string OperatingSystemWindows::GetTemporaryDirectory()
+{
+  std::vector<char> directory( MAX_PATH + 1 );
+  DWORD length = GetTempPathA( static_cast<DWORD>( directory.size() ), directory.data() );
+  if ( 0 == length )
+  {
+    throw InternalErrorException( "OperatingSystemWindows::GetTemporaryDirectory - Could not get temporary directory.", GetLastError() );
+  }
+  if ( length >= directory.size() )
+  {
+    directory.resize( length + 1 );
+    length = GetTempPathA( static_cast<DWORD>( directory.size() ), directory.data() );
+    if ( 0 == length || length >= directory.size() )
+    {
+      throw InternalErrorException( "OperatingSystemWindows::GetTemporaryDirectory - Could not read temporary directory.", GetLastError() );
+    }
+  }
+
+  return std::string( directory.data(), length );
+}
+
+std::string OperatingSystemWindows::GetLibraryPath()
+{
+  DWORD length = GetEnvironmentVariableA( "PATH", nullptr, 0 );
+  if ( 0 != length )
+  {
+    std::vector<char> path( length );
+    DWORD copiedLength = GetEnvironmentVariableA( "PATH", path.data(), length );
+    if ( 0 == copiedLength || copiedLength >= length )
+    {
+      throw InternalErrorException( "OperatingSystemWindows::GetLibraryPath - Could not read PATH.", GetLastError() );
+    }
+    return std::string( path.data(), copiedLength );
+  }
+
+  char systemDirectory[MAX_PATH + 1] = { 0 };
+  UINT systemDirectoryLength = GetSystemDirectoryA( systemDirectory, sizeof( systemDirectory ) );
+  if ( 0 == systemDirectoryLength || systemDirectoryLength >= sizeof( systemDirectory ) )
+  {
+    throw InternalErrorException( "OperatingSystemWindows::GetLibraryPath - Could not get system directory.", GetLastError() );
+  }
+  return std::string( systemDirectory, systemDirectoryLength );
+}
+
+std::string OperatingSystemWindows::GetCurrentUserName()
+{
+  char userName[256] = { 0 };
+  DWORD length = sizeof( userName );
+  if ( !::GetUserNameA( userName, &length ) )
+  {
+    throw InternalErrorException( "OperatingSystemWindows::GetCurrentUserName - Could not get user name.", GetLastError() );
+  }
+
+  return std::string( userName );
+}
+
+std::string OperatingSystemWindows::GetUserHomeDirectory()
+{
+  return GetEnvironmentValue( "USERPROFILE" );
+}
+
+std::string OperatingSystemWindows::GetCurrentWorkingDirectory()
+{
+  DWORD length = GetCurrentDirectoryA( 0, nullptr );
+  if ( 0 == length )
+  {
+    throw InternalErrorException( "OperatingSystemWindows::GetCurrentWorkingDirectory - Could not get current directory.", GetLastError() );
+  }
+
+  std::vector<char> directory( length );
+  DWORD copiedLength = GetCurrentDirectoryA( length, directory.data() );
+  if ( 0 == copiedLength || copiedLength >= length )
+  {
+    throw InternalErrorException( "OperatingSystemWindows::GetCurrentWorkingDirectory - Could not read current directory.", GetLastError() );
+  }
+
+  return std::string( directory.data(), copiedLength );
 }
 
 const char* OperatingSystemWindows::GetPathSeparator()

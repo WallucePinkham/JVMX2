@@ -39,6 +39,22 @@ When you need to build the soltion use the following parameters for compiling a 
 Use the following parameters for the linker:
 /OUT:"C:\dev\JVMX2\Debug\JVMX2.exe" /MANIFEST /PROFILE /NXCOMPAT /PDB:"C:\dev\JVMX2\Debug\JVMX2.pdb" /DYNAMICBASE "ws2_32.lib" "kernel32.lib" "user32.lib" "gdi32.lib" "winspool.lib" "comdlg32.lib" "advapi32.lib" "shell32.lib" "ole32.lib" "oleaut32.lib" "uuid.lib" "odbc32.lib" "odbccp32.lib" /DEBUG /MACHINE:X86 /INCREMENTAL /PGD:"C:\dev\JVMX2\Debug\JVMX2.pgd" /SUBSYSTEM:CONSOLE /MANIFESTUAC:"level='asInvoker' uiAccess='false'" /ManifestFile:"Debug\JVMX2.exe.intermediate.manifest" /LTCGOUT:"Debug\JVMX2.iobj" /ERRORREPORT:PROMPT /ILK:"Debug\JVMX2.ilk" /NOLOGO /TLBID:1 
 
+### CMake in WSL
+
+The Linux CMake executable used by the configured WSL build is bundled under vcpkg on the Windows drive. From WSL, its current path is:
+
+```text
+/mnt/c/dev/vcpkg/downloads/tools/cmake-4.4.4-linux/cmake-4.4.4-linux-x86_64/bin/cmake
+```
+
+Do not assume `cmake` is on WSL's `PATH`. Once `build/linux-x64` is configured, the exact executable is recorded as `CMAKE_COMMAND` in `build/linux-x64/CMakeCache.txt`; from PowerShell, inspect it with:
+
+```powershell
+Select-String -Path .\build\linux-x64\CMakeCache.txt -Pattern '^CMAKE_COMMAND:INTERNAL='
+```
+
+Full Linux builds can take a long time, especially when compiling the checkout from `/mnt/c` in WSL. Avoid clean or full rebuilds unless the change needs broad validation; prefer incremental builds and focused tests, and preserve the existing build outputs.
+
 ## Command Line & Workflow (PowerShell Only)
 
 Do **NOT** use Linux / bash utilities (`grep`, `head`, `tail`, `sed`, `cat`). Use PowerShell equivalents:

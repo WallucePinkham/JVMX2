@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <functional>
 #include <codecvt>
+#include <cwctype>
 #include <sstream>
 #include <iomanip>
 
@@ -360,9 +361,12 @@ JavaString JavaString::ReplaceAll( char16_t param1, char16_t param2 ) const
 
 JavaString JavaString::TrimRight() const
 {
-  std::u16string result = m_Data;
-  boost::trim_right(result);
-  return JavaString(std::u16string(result));
+  std::u16string result = m_Data.get();
+  while (!result.empty() && std::iswspace(static_cast<wint_t>(result.back())) != 0)
+  {
+    result.pop_back();
+  }
+  return JavaString(result);
 }
 
 bool JavaString::IsReferenceType() const

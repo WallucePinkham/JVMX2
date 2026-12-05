@@ -53,7 +53,13 @@ jobject JNICALL HelperVMClass::java_lang_VMClass_forName( JNIEnv *pEnv, jobject 
 #endif // _DEBUG
 
   JavaString pTemp = HelperTypes::ExtractValueFromStringObject(pClassName);
+#if defined(_DEBUG) && defined(JVMX_LOG_VERBOSE)
+  pLogger->LogDebug( "Extracted VMClass.forName class name." );
+#endif
   boost::intrusive_ptr<JavaString> pClassNameAsJavaString = new JavaString(pTemp);
+#if defined(_DEBUG) && defined(JVMX_LOG_VERBOSE)
+  pLogger->LogDebug( "Copied VMClass.forName class name." );
+#endif
 
   //boost::intrusive_ptr<ObjectReference> pValueArray = boost::dynamic_pointer_cast<ObjectReference>( ->GetContainedObject()->GetFieldByName( JavaString::FromCString( "value" ) ) );
   //boost::intrusive_ptr<JavaString> pClassNameAsJavaString = new JavaString( JavaString::FromArray( *( pValueArray->GetContainedArray() ) ) );
@@ -63,6 +69,10 @@ jobject JNICALL HelperVMClass::java_lang_VMClass_forName( JNIEnv *pEnv, jobject 
 
   // I don't like the TrimRight here, I would like to know where the spaces come from :(
   *pClassNameAsJavaString = pClassNameAsJavaString->ReplaceAll( u'.', u'/' ).TrimRight();
+#if defined(_DEBUG) && defined(JVMX_LOG_VERBOSE)
+  pLogger->LogDebug( "Normalized VMClass.forName class name." );
+  pLogger->LogDebug( "Initializing class %s through VMClass.forName.", pClassNameAsJavaString->ToUtf8String().c_str() );
+#endif
   try
   {
     pVirtualMachineState->InitialiseClass( *pClassNameAsJavaString );
@@ -74,6 +84,9 @@ jobject JNICALL HelperVMClass::java_lang_VMClass_forName( JNIEnv *pEnv, jobject 
     return nullptr;
   }
 
+#if defined(_DEBUG) && defined(JVMX_LOG_VERBOSE)
+  pLogger->LogDebug( "Class %s initialized through VMClass.forName.", pClassNameAsJavaString->ToUtf8String().c_str() );
+#endif
   boost::intrusive_ptr<ObjectReference> pResult = pVirtualMachineState->CreateJavaLangClassFromClassName( pClassNameAsJavaString );
 
   return JNIEnvInternal::ConvertObjectPointerToJObject( pVirtualMachineState, pResult );

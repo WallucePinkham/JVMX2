@@ -26,7 +26,6 @@ public:
   virtual void *FindFunction( const JavaNativeInterfaceLibrary &lib, const JVMX_ANSI_CHAR_TYPE *pFunctionName ) JVMX_PURE;
   virtual std::shared_ptr<JavaNativeInterfaceLibrary> LoadOsLibrary( const JVMX_ANSI_CHAR_TYPE * pLibraryName ) JVMX_PURE;
 
-  virtual const char *GetPathAnsi() JVMX_PURE;
   virtual void SuspendThread( std::thread::native_handle_type threadHandle ) JVMX_PURE;
   virtual void ResumeThread( std::thread::native_handle_type threadHandle ) JVMX_PURE;
 
@@ -36,6 +35,14 @@ public:
   virtual intptr_t GetProcessID() JVMX_PURE;
 
   virtual std::string GetHostName() JVMX_PURE;
+  virtual std::string GetOsName() JVMX_PURE;
+  virtual std::string GetOsArchitecture() JVMX_PURE;
+  virtual std::string GetOsVersion() JVMX_PURE;
+  virtual std::string GetTemporaryDirectory() JVMX_PURE;
+  virtual std::string GetLibraryPath() JVMX_PURE;
+  virtual std::string GetCurrentUserName() JVMX_PURE;
+  virtual std::string GetUserHomeDirectory() JVMX_PURE;
+  virtual std::string GetCurrentWorkingDirectory() JVMX_PURE;
 
   virtual const char* GetPathSeparator() JVMX_PURE;
   virtual const char* GetFileSeparator() JVMX_PURE;

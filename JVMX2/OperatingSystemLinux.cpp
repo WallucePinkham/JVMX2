@@ -7,10 +7,14 @@
 #include <limits.h>
 #include <locale>
 #include <memory>
+#include <pwd.h>
+#include <sstream>
 #include <string>
 #include <sys/prctl.h>
 #include <sys/stat.h>
+#include <sys/utsname.h>
 #include <unistd.h>
+#include <utility>
 #include <vector>
 
 #include "JavaNativeInterfaceLibrary.h"
@@ -20,6 +24,41 @@
 
 namespace
 {
+  struct utsname GetOperatingSystemInformation()
+  {
+    struct utsname information;
+    if ( 0 != uname( &information ) )
+    {
+      throw InternalErrorException( "OperatingSystemLinux::GetOperatingSystemInformation - Could not read OS information.", errno );
+    }
+
+    return information;
+  }
+
+  std::pair<std::string, std::string> GetCurrentUserInformation()
+  {
+    long bufferSize = sysconf( _SC_GETPW_R_SIZE_MAX );
+    if ( bufferSize < 1024 )
+    {
+      bufferSize = 16384;
+    }
+
+    std::vector<char> buffer( static_cast<size_t>( bufferSize ) );
+    struct passwd userInformation;
+    struct passwd *pUserInformation = nullptr;
+    int result = getpwuid_r( getuid(), &userInformation, buffer.data(), buffer.size(), &pUserInformation );
+    if ( 0 != result )
+    {
+      throw InternalErrorException( "OperatingSystemLinux::GetCurrentUserInformation - Could not read user information.", result );
+    }
+    if ( nullptr == pUserInformation )
+    {
+      throw InternalErrorException( "OperatingSystemLinux::GetCurrentUserInformation - User information was not found.", ENOENT );
+    }
+
+    return std::make_pair( userInformation.pw_name, userInformation.pw_dir );
+  }
+
   size_t GetUtf8PrefixLength( const std::string &text, size_t maxLength )
   {
     size_t length = text.size() < maxLength ? text.size() : maxLength;
@@ -145,11 +184,6 @@ std::shared_ptr<JavaNativeInterfaceLibrary> OperatingSystemLinux::LoadOsLibrary(
   return pLibrary;
 }
 
-const char *OperatingSystemLinux::GetPathAnsi()
-{
-  return getenv( "PATH" );
-}
-
 void OperatingSystemLinux::SuspendThread( std::thread::native_handle_type )
 {
   throw NotImplementedException( "OperatingSystemLinux::SuspendThread - Per-thread suspension is not supported." );
@@ -198,6 +232,65 @@ std::string OperatingSystemLinux::GetHostName()
 
   hostName[HOST_NAME_MAX] = '\0';
   return std::string( hostName );
+}
+
+std::string OperatingSystemLinux::GetOsName()
+{
+  return GetOperatingSystemInformation().sysname;
+}
+
+std::string OperatingSystemLinux::GetOsArchitecture()
+{
+  return GetOperatingSystemInformation().machine;
+}
+
+std::string OperatingSystemLinux::GetOsVersion()
+{
+  return GetOperatingSystemInformation().release;
+}
+
+std::string OperatingSystemLinux::GetTemporaryDirectory()
+{
+  const char *pTemporaryDirectory = getenv( "TMPDIR" );
+  if ( nullptr == pTemporaryDirectory || '\0' == pTemporaryDirectory[0] )
+  {
+    return "/tmp";
+  }
+
+  return pTemporaryDirectory;
+}
+
+std::string OperatingSystemLinux::GetLibraryPath()
+{
+  const char *pLibraryPath = getenv( "LD_LIBRARY_PATH" );
+  if ( nullptr == pLibraryPath || '\0' == pLibraryPath[0] )
+  {
+    return "/lib:/usr/lib:/usr/local/lib";
+  }
+
+  return pLibraryPath;
+}
+
+std::string OperatingSystemLinux::GetCurrentUserName()
+{
+  return GetCurrentUserInformation().first;
+}
+
+std::string OperatingSystemLinux::GetUserHomeDirectory()
+{
+  return GetCurrentUserInformation().second;
+}
+
+std::string OperatingSystemLinux::GetCurrentWorkingDirectory()
+{
+  char *pCurrentDirectory = getcwd( nullptr, 0 );
+  if ( nullptr == pCurrentDirectory )
+  {
+    throw InternalErrorException( "OperatingSystemLinux::GetCurrentWorkingDirectory - Could not get current directory.", errno );
+  }
+
+  std::unique_ptr<char, decltype( &free )> currentDirectory( pCurrentDirectory, &free );
+  return currentDirectory.get();
 }
 
 const char *OperatingSystemLinux::GetPathSeparator()

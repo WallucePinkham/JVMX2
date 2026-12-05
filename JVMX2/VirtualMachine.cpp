@@ -2165,66 +2165,54 @@ void VirtualMachine::AddBootstrapPaths()
 
 void VirtualMachine::AddClassPathToSearchPaths(const std::string& classPath)
 {
-  if (classPath.empty())
+  if (classPath.empty() || m_pFileSearchPathCollection == nullptr)
   {
     return;
   }
 
-  std::string sep = OsFunctions::GetInstance().GetPathSeparator();
-  std::vector<std::string> separators = { sep, ";", ":" };
-  std::vector<std::string> tokens;
-  tokens.push_back(classPath);
-
-  for (const auto& s : separators)
+  std::string separators = OsFunctions::GetInstance().GetPathSeparator();
+  separators += ";:";
+  size_t start = 0;
+  while (start < classPath.size())
   {
-    std::vector<std::string> nextTokens;
-    for (const auto& token : tokens)
+    size_t end = classPath.find_first_of(separators, start);
+    std::string entry = classPath.substr(start, end == std::string::npos ? end : end - start);
+    size_t first = entry.find_first_not_of(" \t");
+    if (first == std::string::npos)
     {
-      size_t start = 0;
-      size_t end = token.find(s);
-      while (end != std::string::npos)
-      {
-        std::string part = token.substr(start, end - start);
-        if (!part.empty())
-        {
-          nextTokens.push_back(part);
-        }
-        start = end + s.length();
-        end = token.find(s, start);
-      }
-      std::string lastPart = token.substr(start);
-      if (!lastPart.empty())
-      {
-        nextTokens.push_back(lastPart);
-      }
+      entry.clear();
     }
-    tokens = nextTokens;
-  }
-
-  for (const auto& token : tokens)
-  {
-    std::string trimmed = token;
-    while (!trimmed.empty() && (trimmed.front() == ' ' || trimmed.front() == '\t'))
+    else
     {
-      trimmed.erase(trimmed.begin());
-    }
-    while (!trimmed.empty() && (trimmed.back() == ' ' || trimmed.back() == '\t'))
-    {
-      trimmed.pop_back();
+      entry = entry.substr(first, entry.find_last_not_of(" \t") - first + 1);
     }
 
-    if (!trimmed.empty() && m_pFileSearchPathCollection != nullptr)
+    if (!entry.empty())
     {
-      std::string pathWithSlash = trimmed;
+      std::string pathWithSlash = entry;
       if (pathWithSlash.back() != '/' && pathWithSlash.back() != '\\')
       {
         pathWithSlash += '/';
       }
+#if defined(__linux__)
+      m_pFileSearchPathCollection->AddSearchPath(pathWithSlash.c_str());
+#else
       m_pFileSearchPathCollection->AddSearchPath(JavaString::FromCString(pathWithSlash.c_str()).ToCharacterArray());
+#endif
 
       std::string cpSubPath = pathWithSlash + "classpath/";
+#if defined(__linux__)
+      m_pFileSearchPathCollection->AddSearchPath(cpSubPath.c_str());
+#else
       m_pFileSearchPathCollection->AddSearchPath(JavaString::FromCString(cpSubPath.c_str()).ToCharacterArray());
+#endif
     }
+
+    if (end == std::string::npos)
+    {
+      break;
+    }
+    start = end + 1;
   }
 }
 

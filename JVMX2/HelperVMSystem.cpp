@@ -1,11 +1,4 @@
 #include <chrono>
-#if defined(_WIN32) || defined(_WIN64)
-#include <direct.h>
-#elif defined(__linux__)
-#include <unistd.h>
-#else
-#error "Unsupported platform."
-#endif
 #include <boost/algorithm/string.hpp>
 
 #include "JavaNativeInterface.h"
@@ -67,26 +60,6 @@ jlong JNICALL HelperVMSystem::java_lang_VMSystem_currentTimeMillis( JNIEnv *pEnv
   return millsecondsSinceEpoch;
 }
 
-std::string GetCwd()
-{
-  std::string currentWorkingDir = ".";
-#if defined(_WIN32) || defined(_WIN64)
-  char* pCwdBuffer = _getcwd(NULL, 0);
-#else
-  char* pCwdBuffer = getcwd(NULL, 0);
-#endif
-
-  if (nullptr != pCwdBuffer)
-  {
-    currentWorkingDir.assign(pCwdBuffer);
-  }
-
-  free(pCwdBuffer);
-  pCwdBuffer = nullptr;
-
-  return currentWorkingDir;
-}
-
 void JNICALL HelperVMSystem::gnu_classpath_VMSystemProperties_preInit( JNIEnv *pEnv, jobject obj, jobject properties )
 {
 #if defined(_DEBUG) && defined(JVMX_LOG_VERBOSE)
@@ -142,31 +115,25 @@ void JNICALL HelperVMSystem::gnu_classpath_VMSystemProperties_preInit( JNIEnv *p
 
   pEnv->CallObjectMethod( pEnv, properties, methodID, strKey, strValue );
 
-  strKey = pEnv->NewStringUTF( pEnv, "java.io.tmpdir" );
-  strValue = pEnv->NewStringUTF( pEnv, "c:\\temp\\" );
+  OsFunctions &osFunctions = OsFunctions::GetInstance();
+  SetProperty( pVirtualMachineState->HasUserCodeStarted(), "java.io.tmpdir", osFunctions.GetTemporaryDirectory(), pEnv, properties, methodID );
+  SetProperty( pVirtualMachineState->HasUserCodeStarted(), "java.library.path", osFunctions.GetLibraryPath(), pEnv, properties, methodID );
 
-  pEnv->CallObjectMethod( pEnv, properties, methodID, strKey, strValue );
-
-  strKey = pEnv->NewStringUTF( pEnv, "java.library.path" );
-  //strValue = pEnv->NewStringUTF( pEnv, OsFunctions::GetInstance().GetPathAnsi() );
-  strValue = pEnv->NewStringUTF( pEnv, "c:\\;c:\\temp\\jvmx;C:\\dev\\JVMX2\\classpath-0.99\\lib" );
-
-  pEnv->CallObjectMethod( pEnv, properties, methodID, strKey, strValue );
-
-  SetProperty(pVirtualMachineState->HasUserCodeStarted(), "path.separator", OsFunctions::GetInstance().GetPathSeparator(), pEnv, properties, methodID);
-  SetProperty(pVirtualMachineState->HasUserCodeStarted(), "file.separator", OsFunctions::GetInstance().GetFileSeparator(), pEnv, properties, methodID);
-  SetProperty(pVirtualMachineState->HasUserCodeStarted(), "line.separator", OsFunctions::GetInstance().GetLineSeparator(), pEnv, properties, methodID);
+  SetProperty(pVirtualMachineState->HasUserCodeStarted(), "path.separator", osFunctions.GetPathSeparator(), pEnv, properties, methodID);
+  SetProperty(pVirtualMachineState->HasUserCodeStarted(), "file.separator", osFunctions.GetFileSeparator(), pEnv, properties, methodID);
+  SetProperty(pVirtualMachineState->HasUserCodeStarted(), "line.separator", osFunctions.GetLineSeparator(), pEnv, properties, methodID);
   
-  std::string currentWorkingDir = GetCwd();
-
+  std::string currentWorkingDir = osFunctions.GetCurrentWorkingDirectory();
+  std::string fileSeparator = osFunctions.GetFileSeparator();
   SetProperty(pVirtualMachineState->HasUserCodeStarted(), "user.dir", currentWorkingDir, pEnv, properties, methodID);
   
-  std::string classPathHome = std::string("file://") + currentWorkingDir + "\\classpath";
+  std::string classPathDirectory = currentWorkingDir + fileSeparator + "classpath";
+  std::string classPathHome = std::string("file://") + classPathDirectory;
   boost::replace_all(classPathHome, "\\", "/"); 
   SetProperty(pVirtualMachineState->HasUserCodeStarted(), "gnu.classpath.home.url", classPathHome, pEnv, properties, methodID);
 
   // This COULD be overwritten later by properties from the command line.
-  SetProperty(pVirtualMachineState->HasUserCodeStarted(), "java.util.logging.config.file", currentWorkingDir + "\\classpath\\java\\util\\logging\\logging.properties", pEnv, properties, methodID);
+  SetProperty(pVirtualMachineState->HasUserCodeStarted(), "java.util.logging.config.file", classPathDirectory + fileSeparator + "java" + fileSeparator + "util" + fileSeparator + "logging" + fileSeparator + "logging.properties", pEnv, properties, methodID);
   
 
   
@@ -197,21 +164,12 @@ void JNICALL HelperVMSystem::gnu_classpath_VMSystemProperties_preInit( JNIEnv *p
 
   pEnv->CallObjectMethod( pEnv, properties, methodID, strKey, strValue );
 
-  strKey = pEnv->NewStringUTF( pEnv, "user.name" );
-  strValue = pEnv->NewStringUTF( pEnv, "Walluce" );
+  SetProperty(pVirtualMachineState->HasUserCodeStarted(), "user.name", osFunctions.GetCurrentUserName(), pEnv, properties, methodID);
+  SetProperty(pVirtualMachineState->HasUserCodeStarted(), "user.home", osFunctions.GetUserHomeDirectory(), pEnv, properties, methodID);
 
-  pEnv->CallObjectMethod( pEnv, properties, methodID, strKey, strValue );
-
-  strKey = pEnv->NewStringUTF( pEnv, "user.home" );
-  strValue = pEnv->NewStringUTF( pEnv, "C:\\dev" );
-
-  pEnv->CallObjectMethod( pEnv, properties, methodID, strKey, strValue );
-
-
-  strKey = pEnv->NewStringUTF( pEnv, "os.name" );
-  strValue = pEnv->NewStringUTF( pEnv, "Windows 7" ); // TODO: This needs to be done via an API.
-
-  pEnv->CallObjectMethod( pEnv, properties, methodID, strKey, strValue );
+  SetProperty(pVirtualMachineState->HasUserCodeStarted(), "os.name", osFunctions.GetOsName(), pEnv, properties, methodID);
+  SetProperty(pVirtualMachineState->HasUserCodeStarted(), "os.arch", osFunctions.GetOsArchitecture(), pEnv, properties, methodID);
+  SetProperty(pVirtualMachineState->HasUserCodeStarted(), "os.version", osFunctions.GetOsVersion(), pEnv, properties, methodID);
 
   strKey = pEnv->NewStringUTF( pEnv, "java.class.path" );
   strValue = pEnv->NewStringUTF( pEnv, pVirtualMachineState->GetClassPath().c_str() );
@@ -257,7 +215,6 @@ void JNICALL HelperVMSystem::gnu_classpath_VMSystemProperties_preInit( JNIEnv *p
   //
   //   pEnv->CallObjectMethod( pEnv, properties, methodID, "java.version", "TODO" );
   //   pEnv->CallObjectMethod( pEnv, properties, methodID, "line.separator", "TODO" );
-  //   pEnv->CallObjectMethod( pEnv, properties, methodID, "os.name", "TODO" );
   //   pEnv->CallObjectMethod( pEnv, properties, methodID, "os.arch", "TODO" );
   //   pEnv->CallObjectMethod( pEnv, properties, methodID, "os.version", "TODO" );
 

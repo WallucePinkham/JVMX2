@@ -36,7 +36,6 @@ public:
   std::shared_ptr<JavaNativeInterfaceLibrary> LoadOsLibrary( const JVMX_ANSI_CHAR_TYPE * pLibraryName );
 
   static OsFunctions &GetInstance();
-  const char * GetPathAnsi();
 
   void SuspendThread( std::thread::native_handle_type threadHandle );
   void ResumeThread( std::thread::native_handle_type threadHandle );
@@ -45,6 +44,14 @@ public:
 
   intptr_t GetProcessID();
   std::string GetHostName();
+  std::string GetOsName();
+  std::string GetOsArchitecture();
+  std::string GetOsVersion();
+  std::string GetTemporaryDirectory();
+  std::string GetLibraryPath();
+  std::string GetCurrentUserName();
+  std::string GetUserHomeDirectory();
+  std::string GetCurrentWorkingDirectory();
 
   const char* GetPathSeparator();
   const char* GetFileSeparator();

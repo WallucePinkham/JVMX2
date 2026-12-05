@@ -29,8 +29,12 @@ Treat each OS/architecture combination as a distinct ABI target. In particular, 
 - A Linux-only CMake build definition is in place; keep it separate from the Visual Studio project.
 - Linux x86_64 Release and Windows x86 Release builds both succeed.
 - The Linux x86_64 CMake build completes with libffi installed from the vcpkg manifest.
-- Running the extracted `AllTestsRunner.class` directly with a temporary Linux build of `TestJNIEntrypoints` reached all 226 JNI entrypoint checks; 171 fail because those JNI functions remain unimplemented. It also reaches the runtime access-control test, which fails as expected because the VM does not yet raise the expected `IllegalAccessError`. These known failures also occur on Windows and are not regressions from the Linux port.
-- Running the Linux suite through `-jar` has a separate unresolved issue: startup aborts with `std::bad_cast` while loading the file URL handler. Investigate this launch path separately from the expected JNI/access-control failures.
+- A fresh Linux Debug build of the current checkout succeeds using the existing vcpkg installation. It exposed and fixed a Linux path-type mismatch in `AddClassPathToSearchPaths`; Linux now passes UTF-8 path bytes while the Windows UTF-16 conversion remains unchanged.
+- Host-related Java properties are obtained from the OS delegate: OS name, architecture, version, temporary and library paths, current directory, and user name/home. `file.separator` is set independently and is not used to infer the OS; filesystem paths are assembled with the delegate's separator. `TestProperties` checks the required host properties are populated, and the JNI fixture uses `os.name` to choose `.dll` or `.so`.
+- `Tests/build_jni_test.sh` builds `TestJNIEntrypoints.so` with the Linux C++ compiler, and the test loader supports running from either the repository root or `JVMX2/`.
+- Rebuilding the test JAR with the updated JNI test class lets the Linux `-jar` runner reach all 226 JNI entrypoint checks; 171 fail because those JNI functions remain unimplemented. It then reaches the known runtime access-control failure because the VM does not raise the expected `IllegalAccessError`. These are expected baseline failures, not Linux test-harness or startup failures.
+- The Linux `-jar` startup abort was isolated to `JavaString::TrimRight`: verbose logging showed `ReplaceAll` complete, then the process aborted before returning from `boost::trim_right` on `std::u16string`. Replacing that call with a `std::iswspace` loop allows the VM to initialize the file URL handler and run the test runner. This is consistent with Boost requesting an unavailable `ctype<char16_t>` locale facet on Linux.
+- Verbose Linux Debug runs require both `_DEBUG` and `JVMX_LOG_VERBOSE`; inspect no more than the final 100 lines of their debug logs.
 - The temporary Linux JNI test library exercised the libffi dispatch and its `jlong` return. Mixed integer/floating-point arguments and all JNI return types still need focused validation.
 - Record the exact configure, build, and test commands.
 
@@ -48,8 +52,12 @@ cmake --build build/linux-x64
 From the repository root, run the current test entry point with:
 
 ```sh
+bash Tests/build_jni_test.sh
+(cd Tests && javac -source 7 -target 7 TestJNIEntrypoints.java && jar uf AllTests.jar TestJNIEntrypoints.class)
 build/linux-x64/JVMX2 -cp JVMX2 -jar Tests/AllTests.jar
 ```
+
+The test command exits nonzero for the expected 171 unimplemented JNI entrypoints and runtime access-control failure; distinguish these from startup, library-loading, or other new failures.
 
 The test class files under `JVMX2/classpath` must be available to the Linux runtime.
 
@@ -57,7 +65,9 @@ CMake's vcpkg toolchain installs any missing manifest dependencies into the `x64
 
 ### 2. Complete and validate the Linux OS delegate
 
-The `OperatingSystemLinux` implementation and OS selection/build wiring are in place. Validate the behavior on Linux and keep the Windows implementation available on Windows.
+The `OperatingSystemLinux` implementation and OS selection/build wiring are in place. The delegate now provides host OS properties using `uname`, user details using the passwd database, temporary-directory information from `TMPDIR` (with `/tmp` fallback), library search path from `LD_LIBRARY_PATH` (with standard directories as fallback), and the current directory using `getcwd`. The Windows delegate uses Windows APIs and environment values for the same properties. Linux x86_64 CMake Release and Windows x86 Release builds succeed. The Linux `TestProperties` run reported populated host properties (`Linux`, `x86_64`, the WSL2 kernel release, `/tmp`, and the current user/home) without relying on `file.separator` for OS detection.
+
+The Java SE 7 `System` properties documentation requires `os.name`, `os.arch`, and `os.version` to describe the operating system, architecture, and version, but does not prescribe exact strings. It also documents the path, file, and line separators and host/user-related properties. Do not infer platform identity from `file.separator`.
 
 Port the interface behavior in focused groups:
 
@@ -82,10 +92,10 @@ Windows x86 retains the MSVC inline-assembly JNI dispatcher; Linux x86_64 uses l
 
 Do not try to solve the JNI port by mechanically translating the existing assembly to GCC extended assembly; calling conventions and register/stack rules differ across architectures and operating systems.
 
-### 4. Investigate Linux test startup
+### 4. Keep the Linux test harness portable
 
-- Diagnose the `std::bad_cast` from the Linux `-jar` launch through the file URL handler. Compare it with direct execution of the extracted runner, which gets past initialization and reaches the test methods.
-- Keep that unresolved launch failure distinct from the known, expected JNI-entrypoint and runtime access-control test failures.
+- Build the JNI fixture with `Tests/build_jni_test.sh` and rebuild the test JAR after changing its Java loader.
+- Continue testing the runner with `-jar`; this now exercises startup, ordinary tests, dynamic library loading, JNI dispatch, and the known access-control failure in one run.
 
 ### 5. Remove remaining compiler and platform assumptions
 

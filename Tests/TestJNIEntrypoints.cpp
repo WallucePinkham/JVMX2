@@ -1,8 +1,8 @@
-#include "jni.h"
-
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
+
+#include "jni.h"
 
 namespace
 {
